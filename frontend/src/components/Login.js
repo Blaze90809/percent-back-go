@@ -74,6 +74,11 @@ const Login = () => {
                   </Link>
                 </Grid>
               </Grid>
+              <Box sx={{ mt: 2, textAlign: 'center' }}>
+                <Link component={RouterLink} to="/privacy" variant="body2" color="text.secondary">
+                  Privacy Policy
+                </Link>
+              </Box>
             </Box>
           </CardContent>
         </Card>

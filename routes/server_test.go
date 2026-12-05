@@ -8,10 +8,14 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"react-app-golang/models"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 )
 
 func TestNoRouteAndSPAFallback(t *testing.T) {
@@ -57,6 +61,18 @@ func TestNoRouteAndSPAFallback(t *testing.T) {
 		{
 			name:           "nested SPA route serves index.html",
 			path:           "/dashboard/chart",
+			expectedStatus: http.StatusOK,
+			expectedBody:   indexContent,
+		},
+		{
+			name:           "privacy policy SPA route serves index.html",
+			path:           "/privacy",
+			expectedStatus: http.StatusOK,
+			expectedBody:   indexContent,
+		},
+		{
+			name:           "delete account SPA route serves index.html",
+			path:           "/delete-account",
 			expectedStatus: http.StatusOK,
 			expectedBody:   indexContent,
 		},
@@ -331,4 +347,66 @@ func TestNewHTTPServerTimeouts(t *testing.T) {
 	if srv.IdleTimeout <= 0 {
 		t.Errorf("expected positive IdleTimeout, got %v", srv.IdleTimeout)
 	}
+}
+
+func TestDeleteAccountRoutes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	t.Setenv("JWT_SECRET_KEY", "test-secret-key-for-account-deletion")
+
+	staticDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(staticDir, "index.html"), []byte("<html></html>"), 0644); err != nil {
+		t.Fatalf("failed to write test index.html: %v", err)
+	}
+
+	router := SetupRouter(nil, staticDir)
+
+	claims := models.Claims{
+		UserID: primitive.NewObjectID(),
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    "percent-back-app",
+			Subject:   "skier@example.com",
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		},
+	}
+	signedToken, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte("test-secret-key-for-account-deletion"))
+	if err != nil {
+		t.Fatalf("failed to sign test token: %v", err)
+	}
+
+	t.Run("unauthenticated requests return 401", func(t *testing.T) {
+		for _, tc := range []struct {
+			method string
+			path   string
+		}{
+			{http.MethodPost, "/api/account/delete"},
+			{http.MethodDelete, "/api/account"},
+		} {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{"password":"secret"}`))
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusUnauthorized {
+				t.Errorf("%s %s: expected 401, got %d", tc.method, tc.path, rec.Code)
+			}
+		}
+	})
+
+	t.Run("missing password returns 400", func(t *testing.T) {
+		for _, tc := range []struct {
+			method string
+			path   string
+		}{
+			{http.MethodPost, "/api/account/delete"},
+			{http.MethodDelete, "/api/account"},
+		} {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(`{"password":""}`))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+signedToken)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("%s %s: expected 400, got %d", tc.method, tc.path, rec.Code)
+			}
+		}
+	})
 }

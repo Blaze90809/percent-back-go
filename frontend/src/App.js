@@ -9,6 +9,8 @@ import RaceTable from './components/RaceTable';
 import RaceChart from './components/RaceChart';
 import ForgotPassword from './components/ForgotPassword';
 import ResetPassword from './components/ResetPassword';
+import PrivacyPolicy from './components/PrivacyPolicy';
+import DeleteAccount from './components/DeleteAccount';
 import NotFound from './components/NotFound';
 
 function App() {
@@ -19,6 +21,8 @@ function App() {
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password/:token" element={<ResetPassword />} />
+        <Route path="/privacy" element={<PrivacyPolicy />} />
+        <Route path="/delete-account" element={<DeleteAccount />} />
         <Route 
           path="/dashboard"
           element={<PrivateRoute><Dashboard /></PrivateRoute>}

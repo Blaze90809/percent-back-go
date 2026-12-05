@@ -70,9 +70,14 @@ const Register = () => {
               >
                 Register
               </Button>
-              <Link component={RouterLink} to="/login" variant="body2">
-                {"Already have an account? Sign In"}
-              </Link>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Link component={RouterLink} to="/login" variant="body2">
+                  {"Already have an account? Sign In"}
+                </Link>
+                <Link component={RouterLink} to="/privacy" variant="body2" color="text.secondary">
+                  Privacy Policy
+                </Link>
+              </Box>
             </Box>
           </CardContent>
         </Card>
