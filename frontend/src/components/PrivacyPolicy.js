@@ -78,7 +78,7 @@ const PrivacyPolicy = () => {
             </Typography>
             <Typography variant="body1" paragraph>
               If you have questions about this privacy policy or your data, contact{' '}
-              <Link href="mailto:blaze@nordicracetrack.com">blaze@nordicracetrack.com</Link>.
+              <Link href="mailto:blaze.fugina@gmail.com">blaze.fugina@gmail.com</Link>.
             </Typography>
 
             <Box sx={{ mt: 3, display: 'flex', gap: 2, flexWrap: 'wrap' }}>
