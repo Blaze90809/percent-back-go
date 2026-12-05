@@ -3,6 +3,96 @@ import axios from 'axios';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 import { Container, Typography, Box, Card, CardContent, Select, MenuItem, FormControl, InputLabel, Button, TextField } from '@mui/material';
 
+export const RaceTooltip = ({ active, payload, label, accessibilityLayer }) => {
+  if (!active || !payload || payload.length === 0) {
+    return null;
+  }
+
+  const raceData = payload[0]?.payload || {};
+  const raceName = raceData.RaceName?.trim();
+  const raceDate = raceData.RaceDate || label;
+  const accessibilityAttributes = accessibilityLayer
+    ? { role: 'status', 'aria-live': 'assertive' }
+    : {};
+
+  return (
+    <Box
+      {...accessibilityAttributes}
+      sx={{
+        backgroundColor: '#fff',
+        border: '1px solid #ccc',
+        borderRadius: 1,
+        boxShadow: 1,
+        p: 1.25,
+        maxWidth: 260,
+      }}
+    >
+      {raceName ? (
+        <>
+          <Typography
+            variant="subtitle2"
+            component="p"
+            sx={{
+              fontWeight: 600,
+              color: 'text.primary',
+              lineHeight: 1.3,
+              wordBreak: 'break-word',
+            }}
+          >
+            {raceName}
+          </Typography>
+          {raceDate && (
+            <Typography
+              variant="caption"
+              component="p"
+              sx={{
+                color: 'text.secondary',
+                display: 'block',
+                mb: 0.75,
+              }}
+            >
+              {raceDate}
+            </Typography>
+          )}
+        </>
+      ) : (
+        raceDate && (
+          <Typography
+            variant="subtitle2"
+            component="p"
+            sx={{
+              fontWeight: 600,
+              color: 'text.primary',
+              mb: 0.5,
+            }}
+          >
+            {raceDate}
+          </Typography>
+        )
+      )}
+
+      {payload.map((entry, index) => {
+        if (entry.type === 'none') {
+          return null;
+        }
+        return (
+          <Typography
+            key={entry.dataKey || index}
+            variant="body2"
+            component="p"
+            sx={{
+              color: entry.color || 'text.primary',
+              py: 0.25,
+            }}
+          >
+            {entry.name} : {entry.value}
+          </Typography>
+        );
+      })}
+    </Box>
+  );
+};
+
 const RaceChart = () => {
   const [originalRaces, setOriginalRaces] = useState([]);
   const [filteredRaces, setFilteredRaces] = useState([]);
@@ -196,7 +286,7 @@ const RaceChart = () => {
                   height={50} 
                 />
                 <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip />
+                <Tooltip content={RaceTooltip} />
                 <Legend wrapperStyle={{ fontSize: 12, paddingTop: 10 }} />
                 <Line type="monotone" dataKey="PercentBack" stroke="#8884d8" name="Percent Back" strokeWidth={2} />
                 <Line type="monotone" dataKey="Trend" stroke="#82ca9d" dot={false} strokeDasharray="5 5" name="Trend Line" strokeWidth={2} />
