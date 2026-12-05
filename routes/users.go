@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"net/http"
 	"react-app-golang/models"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.mongodb.org/mongo-driver/bson"
+	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
 	"golang.org/x/crypto/bcrypt"
 )
@@ -60,4 +62,74 @@ func usersRoutes(e *gin.RouterGroup, client *mongo.Client) {
 
 		c.JSON(http.StatusOK, result)
 	})
+
+	deleteHandler := handleDeleteAccount(client)
+	e.POST("/account/delete", RateLimitMiddleware(SensitiveLimiter), authMiddleware(), deleteHandler)
+	e.DELETE("/account", RateLimitMiddleware(SensitiveLimiter), authMiddleware(), deleteHandler)
+}
+
+func handleDeleteAccount(client *mongo.Client) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		userIdVal, exists := c.Get("userId")
+		if !exists {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "User ID not found in token"})
+			return
+		}
+
+		objectID, ok := userIdVal.(primitive.ObjectID)
+		if !ok {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid user ID in token"})
+			return
+		}
+
+		var body struct {
+			Password string `json:"password"`
+		}
+		if err := c.ShouldBindJSON(&body); err != nil || body.Password == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Password confirmation is required"})
+			return
+		}
+
+		if client == nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Database client is not configured"})
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+		defer cancel()
+
+		db := client.Database("percent-back-app")
+		usersColl := db.Collection("users")
+		racesColl := db.Collection("races")
+
+		var user models.User
+		if err := usersColl.FindOne(ctx, bson.M{"_id": objectID}).Decode(&user); err != nil {
+			if err == mongo.ErrNoDocuments {
+				c.JSON(http.StatusNotFound, gin.H{"error": "Account not found"})
+				return
+			}
+			fmt.Println("Failed to look up user for deletion:", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to verify account"})
+			return
+		}
+
+		if err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(body.Password)); err != nil {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "Invalid password"})
+			return
+		}
+
+		if _, err := racesColl.DeleteMany(ctx, bson.M{"userId": objectID}); err != nil {
+			fmt.Println("Failed to delete user races:", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete account data"})
+			return
+		}
+
+		if _, err := usersColl.DeleteOne(ctx, bson.M{"_id": objectID}); err != nil {
+			fmt.Println("Failed to delete user account:", err)
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to delete account"})
+			return
+		}
+
+		c.JSON(http.StatusOK, gin.H{"message": "Account and all associated data deleted"})
+	}
 }
