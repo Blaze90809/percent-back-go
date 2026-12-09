@@ -30,7 +30,7 @@ const ResetPassword = () => {
 
   return (
     <Container maxWidth="xs">
-      <Box sx={{ marginTop: 8, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <Box sx={{ pt: { xs: 4, sm: 8 }, pb: { xs: 4, sm: 6 }, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
         <Card>
           <CardContent>
             <Typography component="h1" variant="h5">

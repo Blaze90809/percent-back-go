@@ -7,7 +7,7 @@ const PrivacyPolicy = () => {
 
   return (
     <Container maxWidth="md">
-      <Box sx={{ my: 4 }}>
+      <Box sx={{ py: { xs: 3, sm: 4 } }}>
         <Card>
           <CardContent sx={{ p: { xs: 2.5, sm: 4 } }}>
             <Typography component="h1" variant="h4" gutterBottom>
