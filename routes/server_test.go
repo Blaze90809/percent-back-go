@@ -410,3 +410,86 @@ func TestDeleteAccountRoutes(t *testing.T) {
 		}
 	})
 }
+
+func TestUpdateRaceRoute(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	t.Setenv("JWT_SECRET_KEY", "test-secret-key-for-race-update")
+
+	staticDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(staticDir, "index.html"), []byte("<html></html>"), 0644); err != nil {
+		t.Fatalf("failed to write test index.html: %v", err)
+	}
+
+	router := SetupRouter(nil, staticDir)
+
+	claims := models.Claims{
+		UserID: primitive.NewObjectID(),
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    "percent-back-app",
+			Subject:   "skier@example.com",
+			ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Hour)),
+		},
+	}
+	signedToken, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString([]byte("test-secret-key-for-race-update"))
+	if err != nil {
+		t.Fatalf("failed to sign test token: %v", err)
+	}
+
+	validRaceID := primitive.NewObjectID().Hex()
+
+	t.Run("unauthenticated request returns 401", func(t *testing.T) {
+		req := httptest.NewRequest(
+			http.MethodPut,
+			"/api/races/update/"+validRaceID,
+			strings.NewReader(`{"raceName":"Birkie","raceDistance":50,"percentBack":12.5}`),
+		)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("expected 401, got %d", rec.Code)
+		}
+	})
+
+	t.Run("invalid race ID returns 400", func(t *testing.T) {
+		req := httptest.NewRequest(
+			http.MethodPut,
+			"/api/races/update/not-an-object-id",
+			strings.NewReader(`{"raceName":"Birkie","raceDistance":50,"percentBack":12.5}`),
+		)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", "Bearer "+signedToken)
+		rec := httptest.NewRecorder()
+		router.ServeHTTP(rec, req)
+		if rec.Code != http.StatusBadRequest {
+			t.Errorf("expected 400 for invalid id, got %d", rec.Code)
+		}
+	})
+
+	t.Run("validation rejects empty name, non-positive distance, and invalid JSON", func(t *testing.T) {
+		bodies := []struct {
+			name string
+			body string
+		}{
+			{"empty name", `{"raceName":"   ","raceDistance":50,"percentBack":10}`},
+			{"zero distance", `{"raceName":"Birkie","raceDistance":0,"percentBack":10}`},
+			{"negative distance", `{"raceName":"Birkie","raceDistance":-5,"percentBack":10}`},
+			{"malformed json", `{"raceName":`},
+		}
+
+		for _, tc := range bodies {
+			req := httptest.NewRequest(
+				http.MethodPut,
+				"/api/races/update/"+validRaceID,
+				strings.NewReader(tc.body),
+			)
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", "Bearer "+signedToken)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != http.StatusBadRequest {
+				t.Errorf("%s: expected 400, got %d (body: %s)", tc.name, rec.Code, rec.Body.String())
+			}
+		}
+	})
+}

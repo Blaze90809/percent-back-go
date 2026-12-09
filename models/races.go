@@ -17,3 +17,10 @@ type CreateRace struct {
 	PercentBack  float64            `json:"percentBack" bson:"percentBack"`
 	UserID       primitive.ObjectID `json:"userId" bson:"userId"`
 }
+
+type UpdateRace struct {
+	RaceName     string  `json:"raceName"`
+	RaceDate     string  `json:"raceDate"`
+	RaceDistance float64 `json:"raceDistance"`
+	PercentBack  float64 `json:"percentBack"`
+}
