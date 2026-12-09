@@ -133,7 +133,7 @@ const RaceChart = () => {
 
   return (
     <Container maxWidth="lg">
-      <Box sx={{ my: 4 }}>
+      <Box sx={{ py: { xs: 3, sm: 4 } }}>
         <Card>
           <CardContent>
             <Typography variant="h4" component="h1" gutterBottom>
