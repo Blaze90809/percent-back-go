@@ -2,7 +2,11 @@ package routes
 
 import (
 	"context"
+	"errors"
+	"math"
 	"net/http"
+	"strings"
+	"time"
 
 	"react-app-golang/models"
 
@@ -10,6 +14,7 @@ import (
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
 func racesRoutes(e *gin.RouterGroup, client *mongo.Client) {
@@ -102,6 +107,77 @@ func racesRoutes(e *gin.RouterGroup, client *mongo.Client) {
 		}
 
 		c.JSON(200, result)
+	})
+
+	rg.PUT("/update/:id", func(c *gin.Context) {
+		id := c.Param("id")
+
+		userId, exists := c.Get("userId")
+		if !exists {
+			c.JSON(http.StatusUnauthorized, gin.H{"error": "User ID not found in token"})
+			return
+		}
+
+		objectId, err := primitive.ObjectIDFromHex(id)
+		if err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid race ID"})
+			return
+		}
+
+		var payload models.UpdateRace
+		if err := c.ShouldBindJSON(&payload); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid request payload"})
+			return
+		}
+
+		trimmedName := strings.TrimSpace(payload.RaceName)
+		if trimmedName == "" {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Race name is required"})
+			return
+		}
+
+		if math.IsNaN(payload.RaceDistance) || math.IsInf(payload.RaceDistance, 0) || payload.RaceDistance <= 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Race distance must be greater than 0"})
+			return
+		}
+
+		if math.IsNaN(payload.PercentBack) || math.IsInf(payload.PercentBack, 0) {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid percent back value"})
+			return
+		}
+
+		updateFields := bson.M{
+			"raceName":     trimmedName,
+			"raceDistance": payload.RaceDistance,
+			"percentBack":  payload.PercentBack,
+		}
+		if trimmedDate := strings.TrimSpace(payload.RaceDate); trimmedDate != "" {
+			updateFields["raceDate"] = trimmedDate
+		}
+
+		ctx, cancel := context.WithTimeout(c.Request.Context(), 10*time.Second)
+		defer cancel()
+
+		coll := client.Database("percent-back-app").Collection("races")
+		opts := options.FindOneAndUpdate().SetReturnDocument(options.After)
+
+		var updatedRace models.Race
+		err = coll.FindOneAndUpdate(
+			ctx,
+			bson.M{"_id": objectId, "userId": userId},
+			bson.M{"$set": updateFields},
+			opts,
+		).Decode(&updatedRace)
+		if err != nil {
+			if errors.Is(err, mongo.ErrNoDocuments) {
+				c.JSON(http.StatusNotFound, gin.H{"error": "Race not found or not authorized to update"})
+				return
+			}
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "Failed to update race"})
+			return
+		}
+
+		c.JSON(http.StatusOK, updatedRace)
 	})
 }
 
